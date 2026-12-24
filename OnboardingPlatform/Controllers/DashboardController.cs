@@ -1,20 +1,29 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OnboardingPlatform.Middleware;
 using OnboardingPlatform.Models.ViewModels;
+using OnboardingPlatform.Services.Interfaces;
 
 namespace OnboardingPlatform.Controllers;
 
-public class HomeController : Controller
+public class DashboardController : Controller
 {
-    public IActionResult Index()
+    private readonly IDashboardService _dashboardService;
+
+    public DashboardController(IDashboardService dashboardService)
     {
-        return View();
+        _dashboardService = dashboardService;
     }
 
-    public IActionResult Privacy()
+    public async Task<IActionResult> Index()
     {
-        return View();
+        Guid? currentUserId = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedId)
+            ? parsedId
+            : null;
+
+        var model = await _dashboardService.GetDashboardAsync(currentUserId);
+        return View(model);
     }
 
     [AllowAnonymous]
