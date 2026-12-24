@@ -1,0 +1,32 @@
+@using System.Security.Claims
+
+@if (User.Identity?.IsAuthenticated == true)
+{
+    var fullName = User.Identity.Name ?? "Użytkownik";
+    var role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+    var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var initials = parts.Length >= 2
+        ? $"{parts[0][0]}{parts[1][0]}".ToUpperInvariant()
+        : fullName[..Math.Min(2, fullName.Length)].ToUpperInvariant();
+
+    <div class="topbar-user-chip">
+        <span class="topbar-avatar-initials">@initials</span>
+        <div class="topbar-user-meta d-none d-sm-block">
+            <div class="topbar-user-name">@fullName</div>
+            @if (!string.IsNullOrWhiteSpace(role))
+            {
+                <div class="topbar-user-role">@role</div>
+            }
+        </div>
+    </div>
+
+    <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+        <button type="submit" class="btn-outline-soft py-1 px-2 small">Wyloguj</button>
+    </form>
+}
+else
+{
+    <a asp-controller="Account" asp-action="Login" class="btn-outline-soft py-2 px-3">
+        Zaloguj się
+    </a>
+}
