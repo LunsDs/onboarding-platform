@@ -1,0 +1,322 @@
+﻿@model DashboardViewModel
+@{
+    ViewData["Title"] = "Panel startowy";
+    ViewData["Breadcrumb"] = "Panel startowy";
+}
+
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+    <div>
+        <div class="dashboard-date">@Model.CurrentDateFormatted</div>
+        <h1 class="dashboard-greeting">Dzień dobry, @Model.EmployeeFirstName!</h1>
+        <p class="dashboard-subtitle">Jesteś na dobrej drodze. Zobacz, co czeka na Ciebie dzisiaj.</p>
+    </div>
+    <div>
+        <a asp-controller="Onboarding" asp-action="Index" class="btn-outline-soft">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            <span>Plan wdrożenia</span>
+        </a>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="surface-card d-flex flex-column justify-content-between">
+            @if (Model.HasActiveProcess)
+            {
+                <div>
+                    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+                        <div>
+                            <div class="card-kicker mb-1">TWOJA ŚCIEŻKA WDROŻENIA</div>
+                            <h2 class="h4 fw-bold mb-0">@Model.StageHeadline</h2>
+                        </div>
+                        <span class="day-pill">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                            </svg>
+                            <span>Dzień @Model.CurrentDay z @Model.TotalDays</span>
+                        </span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center small">
+                        <span class="text-muted">Postęp całkowity (@Model.CompletedTasksCount z @Model.TotalTasksCount zadań)</span>
+                        <span class="fw-bold" style="color: var(--app-primary);">@Model.ProgressPercent%</span>
+                    </div>
+
+                    <div class="onboarding-progress-track">
+                        <div class="onboarding-progress-fill" style="width: @Model.ProgressPercent%;"></div>
+                    </div>
+                </div>
+
+                <div class="stage-stepper">
+                    @foreach (var stage in Model.Stages)
+                    {
+                        var stepClass = stage.IsCompleted ? "completed" : stage.IsCurrent ? "current" : "";
+                        <div class="stage-step @stepClass">
+                            <span class="stage-dot">
+                                @if (stage.IsCompleted)
+                                {
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="20 6 9 17 4 12" />
+                                    </svg>
+                                }
+                            </span>
+                            <span>@stage.Label</span>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="py-3">
+                    <div class="card-kicker mb-1">TWOJA ŚCIEŻKA WDROŻENIA</div>
+                    <h2 class="h5 fw-bold mb-2">Brak aktywnego procesu wdrożenia</h2>
+                    <p class="text-muted mb-0">
+                        Twoje konto nie ma obecnie przypisanej checklisty onboardingowej. Skorzystaj z modułów poniżej, aby zarządzać zadaniami lub podopiecznymi.
+                    </p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="mentor-card">
+            @if (Model.Mentor is not null)
+            {
+                <div>
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <span class="mentor-card-kicker">TWÓJ MENTOR</span>
+                        <span class="mentor-availability-pill @Model.Mentor.AvailabilityCssClass">
+                            <span class="availability-dot"></span>
+                            <span>@Model.Mentor.AvailabilityLabel</span>
+                        </span>
+                    </div>
+
+                    <div class="mentor-profile-row">
+                        @if (!string.IsNullOrWhiteSpace(Model.Mentor.AvatarUrl))
+                        {
+                            <img src="@Model.Mentor.AvatarUrl" alt="@Model.Mentor.FullName" class="mentor-avatar-img" />
+                        }
+                        else
+                        {
+                            <span class="mentor-avatar-initials">@Model.Mentor.Initials</span>
+                        }
+                        <div>
+                            <div class="mentor-name">@Model.Mentor.FullName</div>
+                            <div class="mentor-role">@Model.Mentor.JobTitle</div>
+                        </div>
+                    </div>
+
+                    <p class="mentor-prompt">Masz pytania? @Model.Mentor.FirstName jest tutaj, aby Ci pomóc.</p>
+                </div>
+
+                <div>
+                    <a href="@Model.Mentor.PrimaryContactUrl"
+                       class="btn-mentor-contact"
+                       target="@(Model.Mentor.HasTeamsLink ? "_blank" : null)"
+                       rel="@(Model.Mentor.HasTeamsLink ? "noopener noreferrer" : null)">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                        </svg>
+                        <span>Napisz wiadomość</span>
+                    </a>
+
+                    @if (Model.Mentor.HasTeamsLink)
+                    {
+                        <div class="text-center">
+                            <a href="mailto:@Model.Mentor.Email" class="mentor-email-link">
+                                lub wyślij e-mail: @Model.Mentor.Email
+                            </a>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div>
+                    <span class="mentor-card-kicker">TWÓJ MENTOR</span>
+                    <h3 class="h5 fw-bold mt-3 mb-2">Brak przypisanego mentora</h3>
+                    <p class="mentor-prompt mb-0">
+                        Gdy dział HR przypisze Ci opiekuna wdrożenia, pojawi się tutaj jego wizytówka i przycisk szybkiego kontaktu.
+                    </p>
+                </div>
+                <div class="mt-3">
+                    <a href="mailto:hr@nowywfirmie.pl" class="btn-mentor-contact">
+                        <span>Skontaktuj się z HR</span>
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <h2 class="section-heading">Przejdź do modułu</h2>
+        <p class="section-subheading">Wszystko, czego potrzebujesz podczas wdrożenia.</p>
+
+        <div class="row row-cols-1 row-cols-md-2 g-3">
+            <div class="col">
+                <a asp-controller="Onboarding" asp-action="Index" class="module-tile">
+                    <div class="module-tile-left">
+                        <span class="module-icon module-icon-indigo">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <polyline points="16 11 18 13 22 9" />
+                            </svg>
+                        </span>
+                        <div>
+                            <div class="module-tile-title">Portal Nowego Pracownika</div>
+                            <div class="module-tile-desc">Checklisty i ścieżka wdrożenia</div>
+                        </div>
+                    </div>
+                    <span class="module-tile-arrow">&rarr;</span>
+                </a>
+            </div>
+
+            <div class="col">
+                <a asp-controller="Mentor" asp-action="Index" class="module-tile">
+                    <div class="module-tile-left">
+                        <span class="module-icon module-icon-purple">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                            </svg>
+                        </span>
+                        <div>
+                            <div class="module-tile-title">Panel Mentora</div>
+                            <div class="module-tile-desc">Opieka i weryfikacja wdrożenia</div>
+                        </div>
+                    </div>
+                    <span class="module-tile-arrow">&rarr;</span>
+                </a>
+            </div>
+
+            <div class="col">
+                <a asp-controller="Gamification" asp-action="Index" class="module-tile">
+                    <div class="module-tile-left">
+                        <span class="module-icon module-icon-amber">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                                <path d="M4 22h16" />
+                                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                            </svg>
+                        </span>
+                        <div>
+                            <div class="module-tile-title">Grywalizacja i Odznaki</div>
+                            <div class="module-tile-desc">Osiągnięcia dla mentorów</div>
+                        </div>
+                    </div>
+                    <span class="module-tile-arrow">&rarr;</span>
+                </a>
+            </div>
+
+            <div class="col">
+                <a asp-controller="Hr" asp-action="Index" class="module-tile">
+                    <div class="module-tile-left">
+                        <span class="module-icon module-icon-emerald">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="2" />
+                                <path d="M7 15v-3" />
+                                <path d="M12 15V9" />
+                                <path d="M17 15v-5" />
+                            </svg>
+                        </span>
+                        <div>
+                            <div class="module-tile-title">Panel HR i Managerów</div>
+                            <div class="module-tile-desc">Zarządzanie wdrożeniami</div>
+                        </div>
+                    </div>
+                    <span class="module-tile-arrow">&rarr;</span>
+                </a>
+            </div>
+
+            <div class="col">
+                <a asp-controller="Knowledge" asp-action="Index" class="module-tile">
+                    <div class="module-tile-left">
+                        <span class="module-icon module-icon-blue">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+                            </svg>
+                        </span>
+                        <div>
+                            <div class="module-tile-title">Baza Wiedzy</div>
+                            <div class="module-tile-desc">FAQ i firmowy słowniczek</div>
+                        </div>
+                    </div>
+                    <span class="module-tile-arrow">&rarr;</span>
+                </a>
+            </div>
+
+            <div class="col">
+                <a asp-controller="Evaluation" asp-action="Index" class="module-tile">
+                    <div class="module-tile-left">
+                        <span class="module-icon module-icon-pink">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 11l3 3L22 4" />
+                                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                            </svg>
+                        </span>
+                        <div>
+                            <div class="module-tile-title">Ewaluacja i Quizy</div>
+                            <div class="module-tile-desc">Ankiety i quizy wdrożeniowe</div>
+                        </div>
+                    </div>
+                    <span class="module-tile-arrow">&rarr;</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="d-flex align-items-baseline justify-content-between mb-1">
+            <h2 class="section-heading">Na dziś</h2>
+            <a asp-controller="Onboarding" asp-action="Index" class="small fw-semibold text-decoration-none" style="color: var(--app-primary);">
+                Zobacz wszystkie
+            </a>
+        </div>
+        <p class="section-subheading">
+            @(Model.PendingTasksCount == 1 ? "1 zadanie do wykonania" : $"{Model.PendingTasksCount} zadań do wykonania")
+        </p>
+
+        <div class="surface-card d-flex flex-column justify-content-between" style="height: auto;">
+            @if (Model.UpcomingTasks.Count > 0)
+            {
+                <div class="mb-3">
+                    @foreach (var task in Model.UpcomingTasks)
+                    {
+                        <div class="today-task-item">
+                            <div>
+                                <div class="today-task-title">@task.Title</div>
+                                <div class="today-task-meta">
+                                    @task.StageLabel &middot;
+                                    <span class="@(task.IsOverdue ? "text-danger fw-semibold" : "")">
+                                        Termin: @task.DueDate.ToLocalTime().ToString("dd.MM.yyyy")
+                                    </span>
+                                </div>
+                            </div>
+                            <span class="task-status-badge @task.StatusCssClass">@task.StatusLabel</span>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="text-muted small mb-3">Brak zaległych zadań — świetna robota!</p>
+            }
+
+            <a asp-controller="Onboarding" asp-action="Index" class="btn-primary-indigo w-100">
+                <span>Rozpocznij zadania</span>
+                <span>&rarr;</span>
+            </a>
+        </div>
+    </div>
+</div>

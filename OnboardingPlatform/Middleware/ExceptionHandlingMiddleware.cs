@@ -53,7 +53,7 @@ public class ExceptionHandlingMiddleware
         context.SetEndpoint(null);
         context.Features.Get<IRouteValuesFeature>()?.RouteValues.Clear();
 
-        context.Request.Path = "/Home/Error";
+        context.Request.Path = "/Dashboard/Error";
         context.Request.QueryString = QueryString.Empty;
         context.Request.Method = HttpMethods.Get;
 
