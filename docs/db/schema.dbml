@@ -1,0 +1,657 @@
+Project OnboardingPlatform {
+  database_type: 'SQL Server'
+  Note: '''
+    Nowy w firmie – Platforma onboardingowa
+    Stack: ASP.NET Core MVC (.NET 10), Entity Framework Core, SQL Server / LocalDB
+    22 tabele podzielone na Rdzeń + 6 modułów zespołowych, szeroko oparte o enumy (Models/Enums).
+    Klucze główne: pojedynczy GUID (Guid.CreateVersion7() w .NET 10) dla 11 encji eksponowanych w URL
+    oraz int [increment] dla 11 tabel wewnętrznych/podrzędnych.
+    Uwaga EF Core + SQL Server: dla relacji do users ustawić DeleteBehavior.Restrict (no action),
+    aby uniknąć błędu "multiple cascade paths".
+  '''
+}
+
+// Enumy
+
+Enum user_role {
+  new_employee
+  mentor
+  team_leader
+  hr_specialist
+  admin
+}
+
+Enum department_type {
+  it
+  hr
+  marketing
+  sales
+  finance
+  operations
+}
+
+Enum availability_status {
+  available
+  busy
+  away
+  offline
+}
+
+Enum notification_type {
+  task_verification
+  problem_reported
+  deadline_alert
+  meeting_reminder
+  mentor_assigned
+  badge_earned
+  faq_answered
+  evaluation_assigned
+}
+
+Enum audit_entity_type {
+  onboarding_template
+  onboarding_process
+  onboarding_task
+  one_on_one_meeting
+  knowledge_article
+  faq_item
+  glossary_term
+  evaluation
+}
+
+Enum audit_action_type {
+  created
+  updated
+  deleted
+  published
+  duplicated
+  status_changed
+  verified
+  rejected
+  mentor_changed
+}
+
+Enum onboarding_stage {
+  day_1
+  week_1
+  month_1
+}
+
+Enum process_status {
+  not_started
+  in_progress
+  on_hold
+  completed
+  canceled
+}
+
+Enum task_type {
+  formal
+  technical
+}
+
+Enum task_category {
+  formalities
+  equipment
+  training
+  competency
+  other
+}
+
+Enum task_status {
+  todo
+  in_progress
+  pending_verification
+  problem
+  completed
+}
+
+Enum attachment_type {
+  file
+  link
+  helper_material
+}
+
+Enum comment_type {
+  general
+  rejection_reason
+  problem_report
+  problem_reply
+}
+
+Enum meeting_frequency {
+  one_time
+  weekly
+  bi_weekly
+}
+
+Enum meeting_status {
+  scheduled
+  completed
+  cancelled
+}
+
+Enum mentor_level {
+  junior_mentor
+  mentor
+  senior_mentor
+  onboarding_master
+}
+
+Enum gamification_activity_type {
+  task_verified
+  problem_solved
+  meeting_completed
+  onboarding_completed
+}
+
+Enum badge_type {
+  first_help         [note: 'Pierwsza pomoc - rozwiązanie zgłoszenia Problem']
+  fast_reviewer      [note: 'Szybka weryfikacja zadań']
+  active_mentor      [note: 'Regularne spotkania 1-on-1']
+  onboarding_master  [note: 'Mistrz Wdrożeń - ukończony onboarding podopiecznego']
+  hall_of_fame       [note: 'Czołówka rankingu mentorów']
+}
+
+Enum content_status {
+  draft
+  published
+  archived
+}
+
+Enum knowledge_category {
+  hr
+  it
+  procedures
+  tools
+  leave
+  benefits
+  general
+}
+
+Enum faq_status {
+  pending    [note: 'Nowe pytanie zadane przez pracownika']
+  answered   [note: 'Odpowiedź udzielona przez mentora/HR']
+  published  [note: 'Zaakceptowane przez HR i widoczne publicznie']
+}
+
+Enum evaluation_type {
+  knowledge_test
+  quiz
+  onboarding_survey
+  mentor_feedback
+}
+
+Enum question_type {
+  single_choice
+  multiple_choice
+  scale_1_to_5
+  open_text
+}
+
+Enum evaluation_status {
+  assigned
+  in_progress
+  completed
+}
+
+Enum readiness_level {
+  not_ready
+  needs_support
+  ready
+}
+
+
+// Rdzeń
+
+Table users {
+  id guid [pk]
+  email nvarchar(256) [not null, unique]
+  password_hash nvarchar(512) [not null]
+  first_name nvarchar(100) [not null]
+  last_name nvarchar(100) [not null]
+  role user_role [not null, default: 'new_employee']
+  department department_type [not null, default: 'it']
+  can_edit_knowledge boolean [not null, default: false, note: 'Uprawnienie redaktora Bazy Wiedzy dla mentorów (US-01-M5, NFR-01-M5)']
+  job_title nvarchar(120)
+  avatar_url nvarchar(500)
+  teams_link nvarchar(500) [note: 'Szybki kontakt z mentorem (US-03-M1)']
+  availability availability_status [not null, default: 'available']
+  mentor_points int [not null, default: 0, note: 'Suma punktów do rankingu Hall of Fame (Moduł 3)']
+  mentor_level mentor_level [not null, default: 'junior_mentor', note: 'Poziom zaawansowania mentora (Moduł 3)']
+  is_active boolean [not null, default: true]
+  created_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (role, department)
+    (role, mentor_points)
+  }
+
+  Note: 'Centralna tabela kont. Dział i poziom grywalizacji jako enumy eliminują zbędne tabele słownikowe i cykle FK.'
+}
+
+Table notifications {
+  id int [pk, increment]
+  recipient_id guid [not null]
+  type notification_type [not null]
+  title nvarchar(200) [not null]
+  message nvarchar(1000) [not null]
+  related_entity_type audit_entity_type [null]
+  related_entity_id guid [null]
+  is_read boolean [not null, default: false]
+  email_sent boolean [not null, default: false]
+  created_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (recipient_id, is_read, created_at)
+  }
+
+  Note: 'Wspólne centrum powiadomień (dzwonek w aplikacji + wysyłka e-mail) używane przez wszystkie moduły.'
+}
+
+Table audit_logs {
+  id int [pk, increment]
+  entity_type audit_entity_type [not null]
+  entity_id guid [not null]
+  action audit_action_type [not null]
+  actor_id guid [not null]
+  details text [note: 'Opis zmiany, komentarz lub JSON przed/po (NFR-06-M1/M2/M4/M5)']
+  created_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (entity_type, entity_id, created_at)
+    (actor_id, created_at)
+  }
+
+  Note: 'Jedna niemodyfikowalna tabela audytowa (append-only) dla wymagań rozliczalności w M1, M2, M4 i M5.'
+}
+
+
+// Moduł 4: Panel Działu HR i Managerów
+
+Table onboarding_templates {
+  id guid [pk]
+  title nvarchar(150) [not null]
+  description nvarchar(1000)
+  target_position nvarchar(120) [not null]
+  department department_type [not null]
+  status content_status [not null, default: 'draft']
+  delay_alert_days int [not null, default: 2, note: 'Próg alertu opóźnienia / braku weryfikacji w dniach (US-14)']
+  created_by_id guid [not null]
+  created_at datetime [not null, default: `GETUTCDATE()`]
+  updated_at datetime [not null, default: `GETUTCDATE()`]
+
+  Note: 'Szablony checklist i ścieżek kompetencji. Edycja szablonu nie zmienia już rozpoczętych wdrożeń (NFR-05-M4).'
+}
+
+Table template_tasks {
+  id int [pk, increment]
+  template_id guid [not null]
+  article_id guid [null, note: 'Opcjonalny artykuł pomocniczy z Bazy Wiedzy (US-01-M5)']
+  title nvarchar(200) [not null]
+  description text [not null]
+  stage onboarding_stage [not null]
+  task_type task_type [not null, default: 'formal']
+  category task_category [not null, default: 'formalities']
+  requires_attachment boolean [not null, default: false]
+  relative_due_days int [not null, default: 1, note: 'Liczba dni od daty startu wdrożenia (US-11)']
+  sort_order int [not null, default: 0]
+  default_subtasks text [note: 'Opcjonalne podzadania oddzielone nową linią kopiowane przy przypisaniu']
+
+  indexes {
+    (template_id, stage, sort_order)
+  }
+
+  Note: 'Definicje zadań i kroków ścieżki kompetencji (category = competency) wewnątrz szablonu.'
+}
+
+
+// Moduł 1: Portal Nowego Pracownika
+
+Table onboarding_processes {
+  id guid [pk]
+  employee_id guid [not null]
+  template_id guid [not null]
+  main_mentor_id guid [not null]
+  assigned_by_hr_id guid [not null]
+  start_date date [not null]
+  status process_status [not null, default: 'in_progress']
+  completed_at datetime
+  created_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (employee_id, status)
+    (main_mentor_id, status)
+  }
+
+  Note: 'Instancja wdrożenia pracownika. Postęp (%) i kamienie milowe (Dzień 1 / Tydzień 1 / Miesiąc 1) wyliczane z zadań.'
+}
+
+Table onboarding_tasks {
+  id guid [pk]
+  process_id guid [not null]
+  assigned_mentor_id guid [null, note: 'Opiekun konkretnego zadania; jeśli null, weryfikuje main_mentor z procesu (US-12)']
+  article_id guid [null, note: 'Powiązany artykuł z Bazy Wiedzy (US-01-M5)']
+  title nvarchar(200) [not null]
+  description text [not null]
+  stage onboarding_stage [not null]
+  task_type task_type [not null]
+  category task_category [not null]
+  status task_status [not null, default: 'todo']
+  requires_attachment boolean [not null, default: false]
+  due_date datetime [not null]
+  sort_order int [not null, default: 0]
+  submitted_at datetime [note: 'Czas przekazania do weryfikacji - do metryki czasu reakcji mentora (US-14)']
+  problem_reported_at datetime [note: 'Czas zgłoszenia blokera - do alertów HR (US-14)']
+  verified_by_id guid [null]
+  verified_at datetime
+  completed_at datetime
+
+  indexes {
+    (process_id, stage, sort_order)
+    (assigned_mentor_id, status)
+    (status, due_date)
+  }
+
+  Note: 'Kopia (snapshot) zadania dla pracownika. Niezależna od późniejszych zmian w szablonie.'
+}
+
+Table onboarding_subtasks {
+  id int [pk, increment]
+  task_id guid [not null]
+  title nvarchar(200) [not null]
+  is_completed boolean [not null, default: false]
+  sort_order int [not null, default: 0]
+
+  Note: 'Lista podzadań rozwijana w szczegółach zadania (US-01-M1).'
+}
+
+Table task_attachments {
+  id guid [pk]
+  task_id guid [not null]
+  uploaded_by_id guid [not null]
+  type attachment_type [not null]
+  file_name nvarchar(255) [not null]
+  path_or_url nvarchar(1000) [not null]
+  uploaded_at datetime [not null, default: `GETUTCDATE()`]
+
+  Note: 'Potwierdzenia wykonania (plik/link) od pracownika oraz materiały pomocnicze (US-01-M1, US-02-M1).'
+}
+
+
+// Moduł 2: Panel Mentora
+
+Table task_comments {
+  id int [pk, increment]
+  task_id guid [not null]
+  author_id guid [not null]
+  type comment_type [not null, default: 'general']
+  content nvarchar(1500) [not null]
+  is_resolved boolean [not null, default: false, note: 'Dotyczy zgłoszeń typu problem_report (US-02-M2)']
+  created_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (task_id, created_at)
+  }
+
+  Note: 'Obsługuje uwagi przy odrzuceniu zadania, zgłoszenia "Problem" i odpowiedzi mentora przez enum comment_type.'
+}
+
+Table one_on_one_meetings {
+  id guid [pk]
+  process_id guid [not null]
+  mentor_id guid [not null]
+  employee_id guid [not null]
+  scheduled_at datetime [not null]
+  frequency meeting_frequency [not null, default: 'one_time']
+  status meeting_status [not null, default: 'scheduled']
+  reminder_sent boolean [not null, default: false, note: 'Flaga wysłania przypomnienia na 24h przed (US-03-M2)']
+  notes text [note: 'Notatka mentora po spotkaniu']
+  created_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (mentor_id, scheduled_at)
+    (employee_id, scheduled_at)
+  }
+
+  Note: 'Harmonogram i historia spotkań 1-on-1 (US-03-M2).'
+}
+
+
+// Moduł 3: Grywalizacja i Odznaki
+
+Table mentor_badges {
+  id int [pk, increment]
+  mentor_id guid [not null]
+  badge badge_type [not null]
+  awarded_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (mentor_id, badge) [unique]
+  }
+
+  Note: 'Zdobyte odznaki mentora. Katalog odznak (nazwy, opisy, progi) oparty o enum badge_type w kodzie.'
+}
+
+Table point_transactions {
+  id int [pk, increment]
+  mentor_id guid [not null]
+  activity_type gamification_activity_type [not null]
+  points int [not null]
+  reference_entity_id nvarchar(64) [not null, note: 'ID zadania/spotkania/procesu (GUID) lub komentarza problemu (int)']
+  idempotency_key nvarchar(120) [not null, unique, note: 'np. TASK_VERIFY_<guid> - chroni przed podwójnym naliczeniem (NFR-06-M3)']
+  created_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (mentor_id, created_at)
+  }
+
+  Note: 'Niemodyfikowalna historia punktów mentora (US-01-M3, NFR-07-M3).'
+}
+
+
+// Moduł 5: Baza Wiedzy, FAQ i Słowniczek
+
+Table knowledge_articles {
+  id guid [pk]
+  category knowledge_category [not null]
+  title nvarchar(200) [not null]
+  content_html text [not null, note: 'Treść oczyszczona przed zapisem pod kątem XSS (NFR-01-M5)']
+  status content_status [not null, default: 'draft']
+  author_id guid [not null]
+  last_modified_by_id guid [not null]
+  published_at datetime
+  updated_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (status, category)
+  }
+
+  Note: 'Instrukcje, procedury i poradniki powiązane z zadaniami checklisty (US-01-M5).'
+}
+
+Table faq_items {
+  id guid [pk]
+  category knowledge_category [not null]
+  question nvarchar(500) [not null]
+  answer text
+  status faq_status [not null, default: 'pending']
+  sort_order int [not null, default: 0]
+  asked_by_id guid [null]
+  answered_by_id guid [null]
+  approved_by_hr_id guid [null]
+  is_deleted boolean [not null, default: false, note: 'Soft-delete na potrzeby historii usunięć (NFR-06-M5)']
+  created_at datetime [not null, default: `GETUTCDATE()`]
+  updated_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (status, category, sort_order)
+  }
+
+  Note: 'Publiczne FAQ oraz obieg pytań zgłaszanych przez pracowników: pending -> answered -> published (US-02-M5).'
+}
+
+Table glossary_terms {
+  id guid [pk]
+  term nvarchar(120) [not null, unique]
+  synonyms nvarchar(300) [note: 'Synonimy i skróty oddzielone przecinkami, np. "VPN, Virtual Private Network" (US-03-M5)']
+  definition nvarchar(1000) [not null]
+  usage_example nvarchar(500)
+  author_id guid [not null]
+  last_modified_by_id guid [not null]
+  created_at datetime [not null, default: `GETUTCDATE()`]
+  updated_at datetime [not null, default: `GETUTCDATE()`]
+
+  Note: 'Firmowy słowniczek pojęć i skrótów podświetlanych automatycznie w treściach zadań i artykułów.'
+}
+
+
+// Moduł 6: Ewaluacja, Ankiety i Quizy
+
+Table evaluations {
+  id guid [pk]
+  title nvarchar(200) [not null]
+  description nvarchar(1000)
+  type evaluation_type [not null]
+  passing_score_percent int [null, note: 'Próg zaliczenia dla testów/quizów; null dla ankiet']
+  is_active boolean [not null, default: true]
+  created_by_id guid [not null]
+  created_at datetime [not null, default: `GETUTCDATE()`]
+
+  Note: 'Definicje testów wiedzy, quizów oraz ankiet oceny onboardingu i współpracy z mentorem (US-18, US-19).'
+}
+
+Table evaluation_questions {
+  id int [pk, increment]
+  evaluation_id guid [not null]
+  question_text nvarchar(500) [not null]
+  question_type question_type [not null]
+  sort_order int [not null, default: 0]
+
+  indexes {
+    (evaluation_id, sort_order)
+  }
+}
+
+Table evaluation_options {
+  id int [pk, increment]
+  question_id int [not null]
+  option_text nvarchar(300) [not null]
+  is_correct boolean [not null, default: false]
+  sort_order int [not null, default: 0]
+
+  Note: 'Opcje odpowiedzi dla pytań typu single_choice i multiple_choice.'
+}
+
+Table evaluation_assignments {
+  id guid [pk]
+  evaluation_id guid [not null]
+  employee_id guid [not null]
+  process_id guid [null]
+  assigned_by_id guid [not null]
+  status evaluation_status [not null, default: 'assigned']
+  score_percent decimal(5,2)
+  general_comment nvarchar(1500) [note: 'Dodatkowy komentarz pracownika do ankiety (US-19)']
+  assigned_at datetime [not null, default: `GETUTCDATE()`]
+  started_at datetime [note: 'Rejestracja czasu rozpoczęcia (NFR-06-M6)']
+  completed_at datetime [note: 'Rejestracja czasu zakończenia (NFR-06-M6)']
+  submission_token guid [not null, unique, note: 'Chroni przed podwójnym wysłaniem formularza (NFR-05-M6)']
+
+  indexes {
+    (employee_id, status)
+    (evaluation_id, status)
+  }
+
+  Note: 'Przypisanie testu/quizu/ankiety do pracownika wraz z wynikiem końcowym.'
+}
+
+Table evaluation_answers {
+  id int [pk, increment]
+  assignment_id guid [not null]
+  question_id int [not null]
+  selected_option_id int [null, note: 'Dla pytań wyboru']
+  rating_value int [null, note: 'Dla pytań w skali 1-5']
+  text_answer nvarchar(1500) [note: 'Dla pytań otwartych']
+
+  indexes {
+    (assignment_id, question_id)
+  }
+}
+
+Table mentor_assessments {
+  id int [pk, increment]
+  process_id guid [not null]
+  employee_id guid [not null]
+  mentor_id guid [not null]
+  skill_area nvarchar(150) [not null]
+  rating int [not null, note: 'Ocena umiejętności praktycznych w skali 1-5 (US-18)']
+  readiness readiness_level [not null]
+  areas_for_improvement nvarchar(1500)
+  assessed_at datetime [not null, default: `GETUTCDATE()`]
+
+  indexes {
+    (employee_id, assessed_at)
+  }
+
+  Note: 'Ocena umiejętności praktycznych i gotowości pracownika do samodzielnej pracy wystawiana przez mentora (US-18).'
+}
+
+
+// Relacje
+
+// Rdzeń
+Ref: notifications.recipient_id > users.id [delete: no action]
+Ref: audit_logs.actor_id > users.id [delete: no action]
+
+// Moduł 4
+Ref: onboarding_templates.created_by_id > users.id [delete: no action]
+Ref: template_tasks.template_id > onboarding_templates.id [delete: cascade]
+Ref: template_tasks.article_id >? knowledge_articles.id [delete: set null]
+
+// Moduł 1
+Ref: onboarding_processes.employee_id > users.id [delete: no action]
+Ref: onboarding_processes.template_id > onboarding_templates.id [delete: no action]
+Ref: onboarding_processes.main_mentor_id > users.id [delete: no action]
+Ref: onboarding_processes.assigned_by_hr_id > users.id [delete: no action]
+Ref: onboarding_tasks.process_id > onboarding_processes.id [delete: cascade]
+Ref: onboarding_tasks.assigned_mentor_id >? users.id [delete: no action]
+Ref: onboarding_tasks.article_id >? knowledge_articles.id [delete: set null]
+Ref: onboarding_tasks.verified_by_id >? users.id [delete: no action]
+Ref: onboarding_subtasks.task_id > onboarding_tasks.id [delete: cascade]
+Ref: task_attachments.task_id > onboarding_tasks.id [delete: cascade]
+Ref: task_attachments.uploaded_by_id > users.id [delete: no action]
+
+// Moduł 2
+Ref: task_comments.task_id > onboarding_tasks.id [delete: cascade]
+Ref: task_comments.author_id > users.id [delete: no action]
+Ref: one_on_one_meetings.process_id > onboarding_processes.id [delete: cascade]
+Ref: one_on_one_meetings.mentor_id > users.id [delete: no action]
+Ref: one_on_one_meetings.employee_id > users.id [delete: no action]
+
+// Moduł 3
+Ref: mentor_badges.mentor_id > users.id [delete: no action]
+Ref: point_transactions.mentor_id > users.id [delete: no action]
+
+// Moduł 5
+Ref: knowledge_articles.author_id > users.id [delete: no action]
+Ref: knowledge_articles.last_modified_by_id > users.id [delete: no action]
+Ref: faq_items.asked_by_id >? users.id [delete: no action]
+Ref: faq_items.answered_by_id >? users.id [delete: no action]
+Ref: faq_items.approved_by_hr_id >? users.id [delete: no action]
+Ref: glossary_terms.author_id > users.id [delete: no action]
+Ref: glossary_terms.last_modified_by_id > users.id [delete: no action]
+
+// Moduł 6
+Ref: evaluations.created_by_id > users.id [delete: no action]
+Ref: evaluation_questions.evaluation_id > evaluations.id [delete: cascade]
+Ref: evaluation_options.question_id > evaluation_questions.id [delete: cascade]
+Ref: evaluation_assignments.evaluation_id > evaluations.id [delete: no action]
+Ref: evaluation_assignments.employee_id > users.id [delete: no action]
+Ref: evaluation_assignments.process_id >? onboarding_processes.id [delete: set null]
+Ref: evaluation_assignments.assigned_by_id > users.id [delete: no action]
+Ref: evaluation_answers.assignment_id > evaluation_assignments.id [delete: cascade]
+Ref: evaluation_answers.question_id > evaluation_questions.id [delete: no action]
+Ref: evaluation_answers.selected_option_id >? evaluation_options.id [delete: set null]
+Ref: mentor_assessments.process_id > onboarding_processes.id [delete: cascade]
+Ref: mentor_assessments.employee_id > users.id [delete: no action]
+Ref: mentor_assessments.mentor_id > users.id [delete: no action]
