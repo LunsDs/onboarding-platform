@@ -1,31 +1,154 @@
-html {
-  font-size: 14px;
+:root {
+    --app-bg: #F8F9FC;
+    --app-surface: #FFFFFF;
+    --app-border: #EAECF0;
+    --app-text: #101828;
+    --app-text-muted: #667085;
+    --app-primary: #4F46E5;
+    --app-primary-hover: #4338CA;
+    --app-primary-soft: #EEF2FF;
+    --sidebar-width: 256px;
+    --topbar-height: 64px;
 }
 
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
+* {
+    box-sizing: border-box;
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+html, body {
+    height: 100%;
+    margin: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--app-bg);
+    color: var(--app-text);
+    -webkit-font-smoothing: antialiased;
 }
 
-html {
-  position: relative;
-  min-height: 100%;
+/* Wspólne przyciski */
+.btn-outline-soft {
+    background-color: var(--app-surface);
+    border: 1px solid var(--app-border);
+    color: var(--app-text);
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 9px 16px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-body {
-  margin-bottom: 60px;
+.btn-outline-soft:hover {
+    background-color: #F2F4F7;
+    border-color: #D0D5DD;
+    color: var(--app-text);
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
+.btn-primary-indigo {
+    background-color: var(--app-primary);
+    border: 1px solid var(--app-primary);
+    color: #FFFFFF;
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 11px 18px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
+.btn-primary-indigo:hover {
+    background-color: var(--app-primary-hover);
+    color: #FFFFFF;
+}
+
+/* Wspólne karty i nagłówki sekcji */
+.surface-card {
+    background-color: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: 16px;
+    padding: 24px;
+    height: 100%;
+}
+
+.card-kicker {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--app-text-muted);
+    text-transform: uppercase;
+}
+
+.section-heading {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin-bottom: 2px;
+}
+
+.section-subheading {
+    font-size: 0.82rem;
+    color: var(--app-text-muted);
+    margin-bottom: 16px;
+}
+
+/* Wspólne badge statusów zadań */
+.task-status-badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.task-badge-todo { background-color: #F2F4F7; color: #475467; }
+.task-badge-progress { background-color: #DBEAFE; color: #1D4ED8; }
+.task-badge-pending { background-color: #FEF3C7; color: #B45309; }
+.task-badge-problem { background-color: #FEE2E2; color: #B91C1C; }
+.task-badge-done { background-color: #DCFCE7; color: #15803D; }
+
+/* Profil użytkownika w topbarze (_LoginPartial) */
+.topbar-user-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 8px;
+}
+
+.topbar-avatar-initials,
+.topbar-avatar-img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.topbar-avatar-initials {
+    background-color: var(--app-primary-soft);
+    color: var(--app-primary);
+    font-weight: 700;
+    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.topbar-avatar-img {
+    object-fit: cover;
+}
+
+.topbar-user-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.topbar-user-role {
+    font-size: 0.74rem;
+    color: var(--app-text-muted);
 }
